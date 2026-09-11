@@ -1,3 +1,15 @@
+CHANGES IN VERSION 1.4.0 (2026-09-11)
+--------------------------------------
+
+* Faster quality trimming in `merge`, `trimse`, and `trimpe`: cache PHRED
+  error probabilities and compare against a precomputed threshold. Retain
+  the original calculation near the quality cutoff to preserve
+  rounding-sensitive trimming decisions.
+
+* Add numerical regression tests for all three trimming implementations,
+  including quality-threshold boundaries and signed/unsigned char builds.
+  Include a reproducible benchmark with output-equivalence checks.
+
 CHANGES IN VERSION 1.3.0 (2026-05-04)
 --------------------------------------
 
