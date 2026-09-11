@@ -24,4 +24,4 @@ jobs:
       - name: build
         run: make libz && make release CC=${{ matrix.cc }}
       - name: test
-        run: make test
+        run: make test CC=${{ matrix.cc }}

@@ -1,0 +1,278 @@
+[
+  {
+    "dataset": "fixture",
+    "command": "merge",
+    "gzip_input": true,
+    "gzip_output": false,
+    "seconds": {
+      "baseline": [
+        0.648778708,
+        0.6654109579999989,
+        0.6688346250000023
+      ],
+      "candidate": [
+        0.500697916,
+        0.500679041999998,
+        0.49827216699999965
+      ]
+    },
+    "median": {
+      "baseline": 0.6654109579999989,
+      "candidate": 0.500679041999998
+    },
+    "output_and_summary_match": true
+  },
+  {
+    "dataset": "fixture",
+    "command": "merge",
+    "gzip_input": true,
+    "gzip_output": true,
+    "seconds": {
+      "baseline": [
+        0.687409584000001,
+        0.6960233329999994,
+        0.7534693329999982
+      ],
+      "candidate": [
+        0.5412352919999996,
+        0.5651798749999983,
+        0.6158631250000006
+      ]
+    },
+    "median": {
+      "baseline": 0.6960233329999994,
+      "candidate": 0.5651798749999983
+    },
+    "output_and_summary_match": true
+  },
+  {
+    "dataset": "fixture",
+    "command": "trimse",
+    "gzip_input": true,
+    "gzip_output": false,
+    "seconds": {
+      "baseline": [
+        0.2787523329999999,
+        0.276107875000001,
+        0.28536333399999947
+      ],
+      "candidate": [
+        0.19703812499999884,
+        0.19268683300000333,
+        0.18883495800000105
+      ]
+    },
+    "median": {
+      "baseline": 0.2787523329999999,
+      "candidate": 0.19268683300000333
+    },
+    "output_and_summary_match": true
+  },
+  {
+    "dataset": "fixture",
+    "command": "trimse",
+    "gzip_input": true,
+    "gzip_output": true,
+    "seconds": {
+      "baseline": [
+        0.29806941700000067,
+        0.29770695799999913,
+        0.2952859169999975
+      ],
+      "candidate": [
+        0.20982637499999868,
+        0.21106879199999895,
+        0.20969783399999997
+      ]
+    },
+    "median": {
+      "baseline": 0.29770695799999913,
+      "candidate": 0.20982637499999868
+    },
+    "output_and_summary_match": true
+  },
+  {
+    "dataset": "fixture",
+    "command": "trimpe",
+    "gzip_input": true,
+    "gzip_output": false,
+    "seconds": {
+      "baseline": [
+        0.6273138749999987,
+        0.6738457920000016,
+        0.6148179999999996
+      ],
+      "candidate": [
+        0.5378367920000002,
+        0.5310134169999969,
+        0.5258673330000008
+      ]
+    },
+    "median": {
+      "baseline": 0.6273138749999987,
+      "candidate": 0.5310134169999969
+    },
+    "output_and_summary_match": true
+  },
+  {
+    "dataset": "fixture",
+    "command": "trimpe",
+    "gzip_input": true,
+    "gzip_output": true,
+    "seconds": {
+      "baseline": [
+        0.728741583999998,
+        0.7336505419999995,
+        0.7141591669999983
+      ],
+      "candidate": [
+        0.6317254169999984,
+        0.6576880000000003,
+        0.6064390000000017
+      ]
+    },
+    "median": {
+      "baseline": 0.728741583999998,
+      "candidate": 0.6317254169999984
+    },
+    "output_and_summary_match": true
+  },
+  {
+    "dataset": "mixed",
+    "command": "merge",
+    "gzip_input": true,
+    "gzip_output": false,
+    "seconds": {
+      "baseline": [
+        0.4720906249999999,
+        0.5604022919999991,
+        0.5190718750000016
+      ],
+      "candidate": [
+        0.4514523329999989,
+        0.43666091700000464,
+        0.43471245900000355
+      ]
+    },
+    "median": {
+      "baseline": 0.5190718750000016,
+      "candidate": 0.43666091700000464
+    },
+    "output_and_summary_match": true
+  },
+  {
+    "dataset": "mixed",
+    "command": "merge",
+    "gzip_input": true,
+    "gzip_output": true,
+    "seconds": {
+      "baseline": [
+        0.9536280840000018,
+        0.9391556249999979,
+        0.9506771250000057
+      ],
+      "candidate": [
+        0.9041017500000024,
+        0.9098604160000008,
+        0.9155005000000003
+      ]
+    },
+    "median": {
+      "baseline": 0.9506771250000057,
+      "candidate": 0.9098604160000008
+    },
+    "output_and_summary_match": true
+  },
+  {
+    "dataset": "mixed",
+    "command": "trimse",
+    "gzip_input": true,
+    "gzip_output": false,
+    "seconds": {
+      "baseline": [
+        0.2292305829999961,
+        0.23237083400000103,
+        0.24377941699999894
+      ],
+      "candidate": [
+        0.21885020900000285,
+        0.20827670799999964,
+        0.2208890839999995
+      ]
+    },
+    "median": {
+      "baseline": 0.23237083400000103,
+      "candidate": 0.21885020900000285
+    },
+    "output_and_summary_match": true
+  },
+  {
+    "dataset": "mixed",
+    "command": "trimse",
+    "gzip_input": true,
+    "gzip_output": true,
+    "seconds": {
+      "baseline": [
+        0.6843803339999965,
+        0.673636541999997,
+        0.6668867919999997
+      ],
+      "candidate": [
+        0.6689808340000027,
+        0.646198499999997,
+        0.6501995840000063
+      ]
+    },
+    "median": {
+      "baseline": 0.673636541999997,
+      "candidate": 0.6501995840000063
+    },
+    "output_and_summary_match": true
+  },
+  {
+    "dataset": "mixed",
+    "command": "trimpe",
+    "gzip_input": true,
+    "gzip_output": false,
+    "seconds": {
+      "baseline": [
+        0.449682291000002,
+        0.461536499999994,
+        0.4564517499999994
+      ],
+      "candidate": [
+        0.42032516700000144,
+        0.43281220900000505,
+        0.4329505420000004
+      ]
+    },
+    "median": {
+      "baseline": 0.4564517499999994,
+      "candidate": 0.43281220900000505
+    },
+    "output_and_summary_match": true
+  },
+  {
+    "dataset": "mixed",
+    "command": "trimpe",
+    "gzip_input": true,
+    "gzip_output": true,
+    "seconds": {
+      "baseline": [
+        1.3547110830000122,
+        1.3691330839999978,
+        1.370729499999996
+      ],
+      "candidate": [
+        1.3317859160000012,
+        1.3445858329999965,
+        1.3209335840000023
+      ]
+    },
+    "median": {
+      "baseline": 1.3691330839999978,
+      "candidate": 1.3317859160000012
+    },
+    "output_and_summary_match": true
+  }
+]

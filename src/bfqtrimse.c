@@ -29,6 +29,7 @@
 #include "kseq.h"
 #include "zlib.h"
 #include "version.h"
+#include "bfqqual.h"
 
 #define DEFAULT_MIN_PHRED_QUAL          15
 #define DEFAULT_MAX_NON_QUALIFIED      0.4
@@ -120,17 +121,17 @@ static inline int trimPolyG(kseq_t *read, const int polyG_n) {
     return (int) read->seq.l;
 }
 
-static inline int trim3p(kseq_t *read, const int trimQ, const int trimW) {
+static inline int trim3p(kseq_t *read, const bfq_quality_t *quality, const int trimW) {
     double avgQual = 0;
     int toTrim = -1;
     if (read->seq.l >= trimW) {
         for (int i = read->seq.l - trimW; i > -1; i--) {
             avgQual = 0;
             for (int j = i; j < i + trimW; j++) {
-                avgQual += pow(10, ((double) (read->qual.s[j] - 33) / (-10.0)));
+                avgQual += quality->error[(unsigned char) read->qual.s[j]];
             }
             avgQual /= trimW;
-            if ((log10(avgQual) * -10.0) < (double) trimQ) {
+            if (bfq_quality_below(avgQual, quality)) {
                 toTrim = i;
             } else {
                 break;
@@ -222,9 +223,12 @@ static void fqtrimse(const char *reads, const char *adp, const int minPhredQual,
     kseq_t *read = kseq_init(read_f);
     int retVal;
 
+    bfq_quality_t quality;
+    bfq_quality_init(&quality, trimQ);
+
     while ((retVal = kseq_read(read)) >= 0) {
         nReads++;
-        if (!trim3p(read, trimQ, trimW)) continue;
+        if (!trim3p(read, &quality, trimW)) continue;
         if (!trimPolyG(read, polyG_n)) continue;
         trim_read(read, adp, alen, cstart);
         if (read->seq.l == 0) continue;

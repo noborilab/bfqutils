@@ -29,6 +29,7 @@
 #include "kseq.h"
 #include "zlib.h"
 #include "version.h"
+#include "bfqqual.h"
 
 #define DEFAULT_OVERLAP_REQUIRE         15
 #define DEFAULT_DIFF_LIMIT               5
@@ -235,17 +236,17 @@ static inline int trimPolyG(kseq_t *read, const int polyG_n) {
     return (int) read->seq.l;
 }
 
-static inline int trim3p(kseq_t *read, const int trimQ, const int trimW) {
+static inline int trim3p(kseq_t *read, const bfq_quality_t *quality, const int trimW) {
     double avgQual = 0;
     int toTrim = -1;
     if (read->seq.l >= trimW) {
         for (int i = read->seq.l - trimW; i > -1; i--) {
             avgQual = 0;
             for (int j = i; j < i + trimW; j++) {
-                avgQual += pow(10, ((double) (read->qual.s[j] - 33) / (-10.0)));
+                avgQual += quality->error[(unsigned char) read->qual.s[j]];
             }
             avgQual /= trimW;
-            if ((log10(avgQual) * -10.0) < (double) trimQ) {
+            if (bfq_quality_below(avgQual, quality)) {
                 toTrim = i;
             } else {
                 break;
@@ -282,14 +283,17 @@ static void fqmerge(const char *fwd, const char *rev, const int overlapRequire, 
     int fwd_ret_val, rev_ret_val;
     int64_t reads_n = 0, merged_n = 0, filtered_n = 0;
 
+    bfq_quality_t quality;
+    bfq_quality_init(&quality, trimQ);
+
     while ((fwd_ret_val = kseq_read(fwd_kseq)) >= 0) {
         reads_n++;
         if ((rev_ret_val = kseq_read(rev_kseq)) < 0) {
             quit("PE FastQ files do not have the same number of reads.\n");
         }
 
-        if (!trim3p(fwd_kseq, trimQ, trimW)) continue;
-        if (!trim3p(rev_kseq, trimQ, trimW)) continue;
+        if (!trim3p(fwd_kseq, &quality, trimW)) continue;
+        if (!trim3p(rev_kseq, &quality, trimW)) continue;
         if (!trimPolyG(fwd_kseq, polyG_n)) continue;
         if (!trimPolyG(rev_kseq, polyG_n)) continue;
 

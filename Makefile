@@ -55,17 +55,17 @@ clean/bfq:
 
 clean: clean/libz clean/bfq
 
-src/bfqmerge.o: src/bfqmerge.c
-	$(CC) $(CFLAGS) -c $^ -o $@
+src/bfqmerge.o: src/bfqmerge.c src/bfqqual.h
+	$(CC) $(CFLAGS) -c $< -o $@
 
 src/bfqstats.o: src/bfqstats.c
 	$(CC) $(CFLAGS) -c $^ -o $@
 
-src/bfqtrimpe.o: src/bfqtrimpe.c
-	$(CC) $(CFLAGS) -c $^ -o $@
+src/bfqtrimpe.o: src/bfqtrimpe.c src/bfqqual.h
+	$(CC) $(CFLAGS) -c $< -o $@
 
-src/bfqtrimse.o: src/bfqtrimse.c
-	$(CC) $(CFLAGS) -c $^ -o $@
+src/bfqtrimse.o: src/bfqtrimse.c src/bfqqual.h
+	$(CC) $(CFLAGS) -c $< -o $@
 
 src/bfqutils.o: src/bfqutils.c
 	$(CC) $(CFLAGS) -c $^ -o $@
