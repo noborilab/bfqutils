@@ -31,6 +31,7 @@
 #include "version.h"
 #include "bfqqual.h"
 #include "bfqout.h"
+#include "bfqread.h"
 
 #define DEFAULT_MIN_PHRED_QUAL          15
 #define DEFAULT_MAX_NON_QUALIFIED      0.4
@@ -69,6 +70,7 @@ static void help(void) {
         " -M <int>   Min trimmed read length. Default: %d\n"
         " -m <int>   Max trimmed read length.\n"
         " -z         Compress the output as gzip.\n"
+        " -Z <int>   Gzip compression level, from 0 to 12 (implies -z). Default: %d\n"
         " -q         Make the program quiet.\n"
         " -v         Print the version and exit.\n"
         " -h         Print this help message and exit.\n"
@@ -81,6 +83,7 @@ static void help(void) {
         , DEFAULT_TRIM_QUAL
         , DEFAULT_TRIM_WIN
         , DEFAULT_MIN_LEN
+        , BFQ_OUT_GZ_LEVEL
     );
 }
 
@@ -222,12 +225,13 @@ static void fqtrimse(const char *reads, const char *adp, const int minPhredQual,
     }
 
     kseq_t *read = kseq_init(read_f);
-    int retVal;
 
     bfq_quality_t quality;
     bfq_quality_init(&quality, trimQ);
 
-    while ((retVal = kseq_read(read)) >= 0) {
+    while (true) {
+        const int ret = kseq_read(read);
+        if (!bfq_read_ok(ret, read->is_fastq, reads, nReads + 1)) break;
         nReads++;
         if (!trim3p(read, &quality, trimW)) continue;
         if (!trimPolyG(read, polyG_n)) continue;
@@ -255,7 +259,7 @@ static void fqtrimse(const char *reads, const char *adp, const int minPhredQual,
     if (!quiet) {
         fprintf(stderr, "Processed %'lld reads\n", nReads);
         fprintf(stderr, "Output %'lld trimmed reads (%.2f%%)\n",
-            nTrimmed, 100 * (double) nTrimmed / (double) nReads);
+            nTrimmed, nReads > 0 ? 100 * (double) nTrimmed / (double) nReads : 0.0);
     }
 }
 
@@ -271,10 +275,11 @@ int main_trimse(int argc, char *argv[]) {
     int trimW = DEFAULT_TRIM_WIN;
     int maxLen = 0, minLen = DEFAULT_MIN_LEN;
     char *adp = DEFAULT_ADP;
+    int gzLevel = BFQ_OUT_GZ_LEVEL;
     bool gzip = false, quiet = false;
     
     int opt;
-    while ((opt = getopt(argc, argv, "a:Q:u:n:g:t:w:m:M:zqvh")) != -1) {
+    while ((opt = getopt(argc, argv, "a:Q:u:n:g:t:w:m:M:zZ:qvh")) != -1) {
         switch (opt) {
             case 'a':
                 adp = optarg;
@@ -337,6 +342,11 @@ int main_trimse(int argc, char *argv[]) {
             case 'z':
                 gzip = true;
                 break;
+            case 'Z':
+                gzLevel = atoi(optarg);
+                if (gzLevel < 0 || gzLevel > 12) quit("Error: -Z must be between 0 and 12");
+                gzip = true;
+                break;
             case 'q':
                 quiet = true;
                 break;
@@ -361,8 +371,10 @@ int main_trimse(int argc, char *argv[]) {
 
     char *reads[1024];
     const int n_reads = str_split(argv[optind], reads, ',', 1024);
+    if (n_reads < 0) quit("Too many input files (the maximum is 1023).");
+    if (n_reads == 0) quit("Missing input files.");
 
-    bfq_out_t *out = bfq_out_open(stdout, gzip);
+    bfq_out_t *out = bfq_out_open(stdout, gzip, gzLevel);
 
     for (int i = 0; i < n_reads; i++) {
         if (i > 0 && (reads[i][0] == '-' && reads[i][1] == '\0')) {

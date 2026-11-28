@@ -29,6 +29,25 @@ CHANGES IN DEVELOPMENT VERSION
   now trims some 3' adapters it previously missed after a polyG tail was
   removed.
 
+* Input errors are no longer silently treated as the end of the file. A
+  truncated or corrupt file, a record whose quality string is missing or of
+  the wrong length, or FASTA input now stops every subcommand with an error
+  (before, the output was cut short and the exit status was still 0). In
+  `merge` and `trimpe`, R2 having more reads than R1 is also now an error
+  (fewer reads already was).
+
+* `merge` and `trimpe` check that each R1/R2 pair has the same read name,
+  ignoring any /1 and /2 suffixes, and stop if the files are out of sync.
+  Use -P to skip the check (for example if your mates are named differently).
+
+* New -Z option to set the gzip compression level (0 to 12, default 6) in all
+  subcommands; it implies -z. `trimpe` now also compresses any output file
+  (-1, -2 or -s) whose name ends in .gz, even without -z.
+
+* `merge` and `trimse` print 0.00% instead of nan% for empty input. `merge`,
+  `trimse` and `trimpe` now give an error when given more than 1023
+  comma-separated input files (before, they silently processed nothing).
+
 CHANGES IN VERSION 1.4.0 (2026-09-11)
 --------------------------------------
 

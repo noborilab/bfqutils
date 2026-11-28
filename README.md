@@ -34,21 +34,23 @@ This tool is meant to be used as a drop-in replacement for [`fastp --merge`](htt
 ```
 bfqutils v1.4.0  Copyright (C) 2026  Benjamin Jean-Marie Tremblay
 Usage:  bfqutils merge [options] R1.fq[.gz] R2.fq[.gz] > merged.fq
- -o <int>  Required overlap for a merge to occur. Default: 15
- -d <int>  Maximum number of mismatches between alignments. Default: 5
- -p <dbl>  Maximum fraction of mismatches between alignments. Default: 0.2
- -Q <int>  Minimum PHRED+33 quality to consider a base high quality. Default: 15
- -u <dbl>  Maximum fraction of bases allowed to be low quality. Default: 0.4
- -n <int>  Maximum number of Ns allowed. Default: 5
- -g <int>  Number of Gs to trigger polyG tail trimming. Default: 10
- -t <int>  Mean window quality threshold for trimming 3-prime bases. Default: 20.
- -w <int>  Window size of 3-prime base trimming. Default: 5
- -m <int>  Max merged read length.
- -z        Compress the output as gzip.
- -q        Make the program quiet.
- -v        Print the version and exit.
- -h        Print this help message and exit.
- ```
+ -o <int>   Required overlap for a merge to occur. Default: 15
+ -d <int>   Maximum number of mismatches between alignments. Default: 5
+ -p <dbl>   Maximum fraction of mismatches between alignments. Default: 0.2
+ -Q <int>   Minimum PHRED+33 quality to consider a base high quality. Default: 15
+ -u <dbl>   Maximum fraction of bases allowed to be low quality. Default: 0.4
+ -n <int>   Maximum number of Ns allowed. Default: 5
+ -g <int>   Number of Gs to trigger polyG tail trimming. Default: 10
+ -t <int>   Mean window quality threshold for trimming 3-prime bases. Default: 20.
+ -w <int>   Window size of 3-prime base trimming. Default: 5
+ -m <int>   Max merged read length.
+ -z         Compress the output as gzip.
+ -Z <int>   Gzip compression level, from 0 to 12 (implies -z). Default: 6
+ -P         Don't check that R1 and R2 read names match.
+ -q         Make the program quiet.
+ -v         Print the version and exit.
+ -h         Print this help message and exit.
+```
 
 ### Implementation details
 
@@ -90,7 +92,10 @@ Usage:  bfqutils trimpe [options] R1.fq[.gz] R2.fq[.gz]
  -w <int>   Window size of 3-prime base trimming. Default: 5
  -m <int>   Max read length.
  -M <int>   Min read length. Default: 15
- -z         Compress the output as gzip.
+ -z         Compress the output as gzip. Output files ending in .gz are
+            always compressed.
+ -Z <int>   Gzip compression level, from 0 to 12 (implies -z). Default: 6
+ -P         Don't check that R1 and R2 read names match.
  -q         Make the program quiet.
  -v         Print the version and exit.
  -h         Print this help message and exit.
@@ -127,6 +132,7 @@ Usage:  bfqutils trimse [options] reads.fq[.gz] > trimmed.fq
  -M <int>   Min trimmed read length. Default: 15
  -m <int>   Max trimmed read length.
  -z         Compress the output as gzip.
+ -Z <int>   Gzip compression level, from 0 to 12 (implies -z). Default: 6
  -q         Make the program quiet.
  -v         Print the version and exit.
  -h         Print this help message and exit.
@@ -152,6 +158,7 @@ Usage:  bfqutils stats [options] reads.fq[.gz]
  -n <int>   Only examine this number of reads.
  -O         Send the reads to stdout.
  -z         If -O, compress as gzip.
+ -Z <int>   If -O, gzip compression level from 0 to 12 (implies -z). Default: 6
  -N         Do not print summary stats to stderr.
  -v         Print the version and exit.
  -h         Print this help message and exit.

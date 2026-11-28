@@ -32,6 +32,7 @@
 #include "bfqqual.h"
 #include "bfqoverlap.h"
 #include "bfqout.h"
+#include "bfqread.h"
 
 #define DEFAULT_OVERLAP_REQUIRE         15
 #define DEFAULT_DIFF_LIMIT               5
@@ -81,6 +82,8 @@ static void help(void) {
         " -w <int>   Window size of 3-prime base trimming. Default: %d\n"
         " -m <int>   Max merged read length.\n"
         " -z         Compress the output as gzip.\n"
+        " -Z <int>   Gzip compression level, from 0 to 12 (implies -z). Default: %d\n"
+        " -P         Don't check that R1 and R2 read names match.\n"
         " -q         Make the program quiet.\n"
         " -v         Print the version and exit.\n"
         " -h         Print this help message and exit.\n"
@@ -94,6 +97,7 @@ static void help(void) {
         , DEFAULT_POLYG_N
         , DEFAULT_TRIM_QUAL
         , DEFAULT_TRIM_WIN
+        , BFQ_OUT_GZ_LEVEL
     );
 }
 
@@ -227,7 +231,7 @@ static inline int trim3p(kseq_t *read, const bfq_quality_t *quality, const int t
     return (int) read->seq.l;
 }
 
-static void fqmerge(const char *fwd, const char *rev, const int overlapRequire, const int diffLimit, const float diffPercentLimit, const bool quiet, const char minPhredQual, const float maxNonQualified, const int maxNBases, const int polyG_n, const int trimQ, const int trimW, const int maxLen, bfq_out_t *out) {
+static void fqmerge(const char *fwd, const char *rev, const int overlapRequire, const int diffLimit, const float diffPercentLimit, const bool quiet, const char minPhredQual, const float maxNonQualified, const int maxNBases, const int polyG_n, const int trimQ, const int trimW, const int maxLen, const bool checkNames, bfq_out_t *out) {
 
     int offset, overlap_len;
 
@@ -247,16 +251,22 @@ static void fqmerge(const char *fwd, const char *rev, const int overlapRequire, 
     bfq_overlap_t ov;
     bfq_overlap_init(&ov);
 
-    int fwd_ret_val, rev_ret_val;
     int64_t reads_n = 0, merged_n = 0, filtered_n = 0;
 
     bfq_quality_t quality;
     bfq_quality_init(&quality, trimQ);
 
-    while ((fwd_ret_val = kseq_read(fwd_kseq)) >= 0) {
+    while (true) {
+        const int fwd_ret = kseq_read(fwd_kseq);
+        if (!bfq_read_ok(fwd_ret, fwd_kseq->is_fastq, fwd, reads_n + 1)) break;
         reads_n++;
-        if ((rev_ret_val = kseq_read(rev_kseq)) < 0) {
-            quit("PE FastQ files do not have the same number of reads.\n");
+        const int rev_ret = kseq_read(rev_kseq);
+        if (!bfq_read_ok(rev_ret, rev_kseq->is_fastq, rev, reads_n)) {
+            quit("PE FastQ files do not have the same number of reads (%s has fewer).", rev);
+        }
+        if (checkNames) {
+            bfq_read_check_pair(fwd_kseq->name.s, fwd_kseq->name.l,
+                rev_kseq->name.s, rev_kseq->name.l, fwd, rev, reads_n);
         }
 
         if (!trim3p(fwd_kseq, &quality, trimW)) continue;
@@ -294,6 +304,13 @@ static void fqmerge(const char *fwd, const char *rev, const int overlapRequire, 
         merged_n++;
     }
 
+    {
+        const int rev_ret = kseq_read(rev_kseq);
+        if (bfq_read_ok(rev_ret, rev_kseq->is_fastq, rev, reads_n + 1)) {
+            quit("PE FastQ files do not have the same number of reads (%s has more).", rev);
+        }
+    }
+
     kseq_destroy(fwd_kseq);
     kseq_destroy(rev_kseq);
     free(mg.seq);
@@ -306,9 +323,9 @@ static void fqmerge(const char *fwd, const char *rev, const int overlapRequire, 
     if (!quiet) {
         fprintf(stderr, "Processed %'lld read pairs\n", reads_n);
         fprintf(stderr, "Created %'lld merged reads (%.2f%%)\n",
-            merged_n, 100 * (double) merged_n / (double) reads_n);
+            merged_n, reads_n > 0 ? 100 * (double) merged_n / (double) reads_n : 0.0);
         fprintf(stderr, "Output %'lld filtered reads (%.2f%%)\n",
-            merged_n - filtered_n, 100 * (double) (merged_n - filtered_n) / (double) reads_n);
+            merged_n - filtered_n, reads_n > 0 ? 100 * (double) (merged_n - filtered_n) / (double) reads_n : 0.0);
     }
 
 }
@@ -327,10 +344,11 @@ int main_merge(int argc, char *argv[]) {
     int trimQ = DEFAULT_TRIM_QUAL;
     int trimW = DEFAULT_TRIM_WIN;
     int maxLen = 0;
-    bool gzip = false, quiet = false;
+    int gzLevel = BFQ_OUT_GZ_LEVEL;
+    bool gzip = false, quiet = false, checkNames = true;
 
     int opt;
-    while ((opt = getopt(argc, argv, "o:d:p:Q:u:n:g:t:w:m:zqvh")) != -1) {
+    while ((opt = getopt(argc, argv, "o:d:p:Q:u:n:g:t:w:m:zZ:Pqvh")) != -1) {
         switch (opt) {
             case 'o':
                 overlapRequire = atoi(optarg);
@@ -398,6 +416,14 @@ int main_merge(int argc, char *argv[]) {
             case 'z':
                 gzip = true;
                 break;
+            case 'Z':
+                gzLevel = atoi(optarg);
+                if (gzLevel < 0 || gzLevel > 12) quit("Error: -Z must be between 0 and 12");
+                gzip = true;
+                break;
+            case 'P':
+                checkNames = false;
+                break;
             case 'q':
                 quiet = true;
                 break;
@@ -425,15 +451,17 @@ int main_merge(int argc, char *argv[]) {
     const int n_fwd = str_split(argv[optind], fwd_f, ',', 1024);
     const int n_rev = str_split(argv[optind + 1], rev_f, ',', 1024);
 
+    if (n_fwd < 0 || n_rev < 0) quit("Too many input files (the maximum is 1023).");
+    if (n_fwd == 0 || n_rev == 0) quit("Missing input files.");
     if (n_fwd != n_rev) {
         fprintf(stderr, "Error: found %d R1 files and %d R2 files.\n", n_fwd, n_rev);
         exit(EXIT_FAILURE);
     }
 
-    bfq_out_t *out = bfq_out_open(stdout, gzip);
+    bfq_out_t *out = bfq_out_open(stdout, gzip, gzLevel);
 
     for (int i = 0; i < n_fwd; i++) {
-        fqmerge(fwd_f[i], rev_f[i], overlapRequire, diffLimit, diffPercentLimit, quiet, (char) minPhredQual, maxNonQualified, maxNBases, polyG_n, trimQ, trimW, maxLen, out);
+        fqmerge(fwd_f[i], rev_f[i], overlapRequire, diffLimit, diffPercentLimit, quiet, (char) minPhredQual, maxNonQualified, maxNBases, polyG_n, trimQ, trimW, maxLen, checkNames, out);
     }
 
     bfq_out_close(out);

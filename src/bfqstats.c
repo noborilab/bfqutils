@@ -30,6 +30,7 @@
 #include "zlib.h"
 #include "version.h"
 #include "bfqout.h"
+#include "bfqread.h"
 
 #define DEFAULT_KMER              6
 #define MAX_KMER                 10
@@ -61,11 +62,13 @@ static void help(void) {
         " -n <int>   Only examine this number of reads.\n"
         " -O         Send the reads to stdout.\n"
         " -z         If -O, compress as gzip.\n"
+        " -Z <int>   If -O, gzip compression level from 0 to 12 (implies -z). Default: %d\n"
         " -N         Do not print summary stats to stderr.\n"
         " -v         Print the version and exit.\n"
         " -h         Print this help message and exit.\n"
         , BFQUTILS_VERSION, BFQUTILS_YEAR
         , DEFAULT_KMER
+        , BFQ_OUT_GZ_LEVEL
     );
 }
 
@@ -245,6 +248,7 @@ int main_stats(int argc, char *argv[]) {
     gzFile input = NULL;
     bool outReads = false, outReadsAreGz = false;
     bfq_out_t *output = NULL;
+    int gzLevel = BFQ_OUT_GZ_LEVEL;
 
     bool quiet = false, noStats = true;
 
@@ -257,7 +261,7 @@ int main_stats(int argc, char *argv[]) {
     char *end = NULL;
 
     int opt;
-    while ((opt = getopt(argc, argv, "l:g:q:Q:b:k:o:K:n:OzNvh")) != -1) {
+    while ((opt = getopt(argc, argv, "l:g:q:Q:b:k:o:K:n:OzZ:Nvh")) != -1) {
         switch (opt) {
             case 'l':
                 noStats = false;
@@ -304,6 +308,11 @@ int main_stats(int argc, char *argv[]) {
             case 'z':
                 outReadsAreGz = true;
                 break;
+            case 'Z':
+                gzLevel = atoi(optarg);
+                if (gzLevel < 0 || gzLevel > 12) quit("Error: -Z must be between 0 and 12");
+                outReadsAreGz = true;
+                break;
             case 'N':
                 quiet = true;
                 break;
@@ -339,9 +348,9 @@ int main_stats(int argc, char *argv[]) {
     }
 
     if (!outReads && outReadsAreGz) {
-        quit("Error: -z cannot be used in absence of -O");
+        quit("Error: -z and -Z cannot be used in absence of -O");
     }
-    if (outReads) output = bfq_out_open(stdout, outReadsAreGz);
+    if (outReads) output = bfq_out_open(stdout, outReadsAreGz, gzLevel);
 
     stat_t *lengthHist = initStat(256);
     stat_t *gcHist = initStat(128);
@@ -360,15 +369,15 @@ int main_stats(int argc, char *argv[]) {
     kCounts->l = pow4[kmer];
 
     kseq_t *read = kseq_init(input);
-    int retVal;
 
     int64_t nReads = 0, bases = 0, q20 = 0, q30 = 0, nKmers = 0;
     int64_t nA = 0, nC = 0, nG = 0, nT = 0, nN = 0;
     double avgQual, baseQual;
     int readQual;
 
-    while ((retVal = kseq_read(read)) >= 0) {
-        if (nReadsMax && (nReads + 1) > nReadsMax) break;
+    while (!nReadsMax || nReads < nReadsMax) {
+        const int ret = kseq_read(read);
+        if (!bfq_read_ok(ret, read->is_fastq, argv[optind], nReads + 1)) break;
         nReads++; 
         if (!noStats) {
             // TODO: try out read duplication

@@ -74,16 +74,16 @@ clean/bfq:
 
 clean: clean/libz clean/libdeflate clean/bfq
 
-src/bfqmerge.o: src/bfqmerge.c src/bfqqual.h src/bfqoverlap.h src/bfqout.h
+src/bfqmerge.o: src/bfqmerge.c src/bfqqual.h src/bfqoverlap.h src/bfqout.h src/bfqread.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
-src/bfqstats.o: src/bfqstats.c src/bfqout.h
+src/bfqstats.o: src/bfqstats.c src/bfqout.h src/bfqread.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
-src/bfqtrimpe.o: src/bfqtrimpe.c src/bfqqual.h src/bfqoverlap.h src/bfqout.h
+src/bfqtrimpe.o: src/bfqtrimpe.c src/bfqqual.h src/bfqoverlap.h src/bfqout.h src/bfqread.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
-src/bfqtrimse.o: src/bfqtrimse.c src/bfqqual.h src/bfqout.h
+src/bfqtrimse.o: src/bfqtrimse.c src/bfqqual.h src/bfqout.h src/bfqread.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 src/bfqutils.o: src/bfqutils.c

@@ -17,7 +17,7 @@
 #include "libdeflate.h"
 
 #define BFQ_OUT_CHUNK (256 * 1024)
-#define BFQ_OUT_GZ_LEVEL 6
+#define BFQ_OUT_GZ_LEVEL 6   /* default; libdeflate accepts 0 to 12 */
 
 typedef struct {
     FILE *fp;
@@ -41,7 +41,8 @@ static inline void *bfq_out_alloc(size_t size) {
     return p;
 }
 
-static bfq_out_t *bfq_out_open(FILE *fp, const bool gzip) {
+/* level is the gzip compression level, ignored unless gzip is true. */
+static bfq_out_t *bfq_out_open(FILE *fp, const bool gzip, const int level) {
     bfq_out_t *o = bfq_out_alloc(sizeof(bfq_out_t));
     o->fp = fp;
     o->l = 0;
@@ -52,7 +53,7 @@ static bfq_out_t *bfq_out_open(FILE *fp, const bool gzip) {
     o->zm = 0;
     o->wrote = false;
     if (gzip) {
-        o->compressor = libdeflate_alloc_compressor(BFQ_OUT_GZ_LEVEL);
+        o->compressor = libdeflate_alloc_compressor(level);
         if (o->compressor == NULL) bfq_out_die("Failed to allocate gzip compressor");
         o->zm = libdeflate_gzip_compress_bound(o->compressor, o->m);
         o->zbuf = bfq_out_alloc(o->zm);
