@@ -9,7 +9,7 @@ A set of utilties available as subcommands within a single program, `bfqutils`.
 
 ## Installation
 
-Requires gcc/clang and GNU Make, tested with macOS and Linux. bfqutils is written in C and comes bundled with the Cloudflare fork of Zlib.
+Requires gcc/clang and GNU Make, tested with macOS and Linux. bfqutils is written in C and comes bundled with the Cloudflare fork of Zlib (for reading input) and [libdeflate](https://github.com/ebiggers/libdeflate) (for writing gzip output). libdeflate is built automatically by `make release`.
 
 ```sh
 git clone https://github.com/noborilab/bfqutils

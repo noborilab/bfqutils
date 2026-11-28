@@ -12,7 +12,8 @@ for quality_tool in merge trimse trimpe; do
     for quality_char in signed unsigned; do
         if "${CC:-cc}" -O3 -std=gnu99 -f"${quality_char}"-char \
             -DBFQ_QUALITY_SOURCE="\"../src/bfq${quality_tool}.c\"" \
-            test_quality.c -lz -lm -o "$quality_tmp/check"; then
+            -I../libs/libdeflate test_quality.c ../libs/libdeflate/libdeflate.a \
+            -lz -lm -o "$quality_tmp/check"; then
             if "$quality_tmp/check"; then
                 _log_pass "$quality_tool quality decisions ($quality_char char)"
             else

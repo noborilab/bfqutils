@@ -30,6 +30,8 @@
 #include "zlib.h"
 #include "version.h"
 #include "bfqqual.h"
+#include "bfqoverlap.h"
+#include "bfqout.h"
 
 #define DEFAULT_OVERLAP_REQUIRE         15
 #define DEFAULT_DIFF_LIMIT               5
@@ -91,44 +93,6 @@ static void help(void) {
         , DEFAULT_MIN_LEN
     );
 }
-
-static const unsigned char dnatable[256] = {
-    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110,  65, 110,  67, 110, 110, 110,  71, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110,  84, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110,  65, 110,  67, 110, 110, 110,  71, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110,  84, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110
-};
-
-static const unsigned char rctable[256] = {
-    78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 84, 78, 71, 78, 78, 78, 67, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 65, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 84, 78, 71, 78, 78, 78, 67, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 65, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78
-};
 
 static int str_split(char *str, char **res, const char sep, const int max_size) {
   const char delim[2] = { sep, '\0' };
@@ -194,16 +158,19 @@ static inline int trim3p(kseq_t *read, const bfq_quality_t *quality, const int t
     return (int) read->seq.l;
 }
 
+static inline void write_read(bfq_out_t *out, const kseq_t *r) {
+    bfq_out_fastq(out, r->name.s, r->name.l, r->comment.s, r->comment.l, NULL, 0,
+        r->seq.s, r->seq.l, r->qual.s, r->qual.l);
+}
+
 static void fqtrimpe(const char *fwd, const char *rev,
     const int overlapRequire, const int diffLimit, const float diffPercentLimit,
-    const bool gzip, const bool quiet, const char minPhredQual,
+    const bool quiet, const char minPhredQual,
     const float maxNonQualified, const int maxNBases, const int polyG_n,
     const int trimQ, const int trimW, const int maxLen, const int minLen,
-    gzFile gz_r1, gzFile gz_r2, gzFile gz_s,
-    FILE *fp_r1,  FILE *fp_r2,  FILE *fp_s) {
+    bfq_out_t *out_r1, bfq_out_t *out_r2, bfq_out_t *out_s) {
 
-    const int complete_compare_require = 50;
-    int offset, overlap_len, diff;
+    int offset, overlap_len;
 
     gzFile fwd_f = gzopen(fwd, "r");
     gzFile rev_f = gzopen(rev, "r");
@@ -212,6 +179,9 @@ static void fqtrimpe(const char *fwd, const char *rev,
 
     kseq_t *fwd_kseq = kseq_init(fwd_f);
     kseq_t *rev_kseq = kseq_init(rev_f);
+
+    bfq_overlap_t ov;
+    bfq_overlap_init(&ov);
 
     int fwd_ret_val, rev_ret_val;
     int64_t reads_n = 0, out_n = 0, sing_n = 0;
@@ -230,65 +200,23 @@ static void fqtrimpe(const char *fwd, const char *rev,
         if (!trimPolyG(fwd_kseq, polyG_n)) continue;
         if (!trimPolyG(rev_kseq, polyG_n)) continue;
 
-        // https://github.com/OpenGene/fastp/blob/master/src/overlapanalysis.cpp
-        offset = 0;
-        while (offset <= (int) fwd_kseq->seq.l - overlapRequire) {
-            overlap_len = min((int) fwd_kseq->seq.l - offset, (int) rev_kseq->seq.l);
-            int overlapDiffLimit = min(diffLimit, (int)(overlap_len * diffPercentLimit));
-            diff = 0;
-            int i;
-            for (i = 0; i < overlap_len; i++) {
-                const unsigned char fwd_c = dnatable[(unsigned char) fwd_kseq->seq.s[offset + i]];
-                const unsigned char rev_c = rctable[(unsigned char) rev_kseq->seq.s[(int) rev_kseq->seq.l - i - 1]];
-                if (fwd_c != rev_c) {
-                    diff += 1;
-                    if (diff > overlapDiffLimit && i < complete_compare_require) break;
-                }
-            }
-            if (diff <= overlapDiffLimit || (diff > overlapDiffLimit && i > complete_compare_require)) {
-                goto finish_overlap;
-            }
-            offset += 1;
-        }
-
-        offset = 0;
-        while (offset >= -((int) rev_kseq->seq.l - overlapRequire)) {
-            overlap_len = min((int) fwd_kseq->seq.l, (int) rev_kseq->seq.l - abs(offset));
-            int overlapDiffLimit = min(diffLimit, (int)(overlap_len * diffPercentLimit));
-            diff = 0;
-            int i;
-            for (i = 0; i < overlap_len; i++) {
-                const unsigned char fwd_c = dnatable[(unsigned char) fwd_kseq->seq.s[i]];
-                const unsigned char rev_c = rctable[(unsigned char) rev_kseq->seq.s[(int) rev_kseq->seq.l - (-offset + i) - 1]];
-                if (fwd_c != rev_c) {
-                    diff += 1;
-                    if (diff > overlapDiffLimit && i < complete_compare_require) break;
-                }
-            }
-            if (diff <= overlapDiffLimit || (diff > overlapDiffLimit && i > complete_compare_require)) {
-                goto finish_overlap;
-            }
-            offset -= 1;
-        }
-
-        goto filter;
-
-finish_overlap:;
-        {
+        const int fl = (int) fwd_kseq->seq.l, rl = (int) rev_kseq->seq.l;
+        bfq_overlap_prepare(&ov, fwd_kseq->seq.s, fl, rev_kseq->seq.s, rl);
+        if (bfq_overlap_find(&ov, fl, rl, overlapRequire, diffLimit, diffPercentLimit,
+                &offset, &overlap_len)) {
             const int from_fwd = overlap_len + max(0, offset);
-            const int from_rev = offset > 0 ? (int) rev_kseq->seq.l - overlap_len : 0;
+            const int from_rev = offset > 0 ? rl - overlap_len : 0;
             const int insert_len = from_fwd + from_rev;
-            if ((int) fwd_kseq->seq.l > insert_len) {
+            if (fl > insert_len) {
                 fwd_kseq->seq.s[insert_len] = 0;  fwd_kseq->seq.l  = insert_len;
                 fwd_kseq->qual.s[insert_len] = 0; fwd_kseq->qual.l = insert_len;
             }
-            if ((int) rev_kseq->seq.l > insert_len) {
+            if (rl > insert_len) {
                 rev_kseq->seq.s[insert_len] = 0;  rev_kseq->seq.l  = insert_len;
                 rev_kseq->qual.s[insert_len] = 0; rev_kseq->qual.l = insert_len;
             }
         }
 
-filter:;
         // https://github.com/OpenGene/fastp/blob/master/src/filter.cpp
         int fwd_lowQ = 0, fwd_nBase = 0;
         for (int i = 0; i < (int) fwd_kseq->qual.l; i++) {
@@ -312,48 +240,20 @@ filter:;
 
         if (fwd_ok && rev_ok) {
             out_n++;
-            if (gzip) {
-                gzprintf(gz_r1, "@%s %s\n%s\n+\n%s\n", fwd_kseq->name.s,
-                    fwd_kseq->comment.l ? fwd_kseq->comment.s : "",
-                    fwd_kseq->seq.s, fwd_kseq->qual.s);
-                gzprintf(gz_r2, "@%s %s\n%s\n+\n%s\n", rev_kseq->name.s,
-                    rev_kseq->comment.l ? rev_kseq->comment.s : "",
-                    rev_kseq->seq.s, rev_kseq->qual.s);
-            } else {
-                fprintf(fp_r1, "@%s %s\n%s\n+\n%s\n", fwd_kseq->name.s,
-                    fwd_kseq->comment.l ? fwd_kseq->comment.s : "",
-                    fwd_kseq->seq.s, fwd_kseq->qual.s);
-                fprintf(fp_r2, "@%s %s\n%s\n+\n%s\n", rev_kseq->name.s,
-                    rev_kseq->comment.l ? rev_kseq->comment.s : "",
-                    rev_kseq->seq.s, rev_kseq->qual.s);
-            }
-        } else if (fwd_ok && (gz_s || fp_s)) {
+            write_read(out_r1, fwd_kseq);
+            write_read(out_r2, rev_kseq);
+        } else if (fwd_ok && out_s) {
             sing_n++;
-            if (gzip) {
-                gzprintf(gz_s, "@%s %s\n%s\n+\n%s\n", fwd_kseq->name.s,
-                    fwd_kseq->comment.l ? fwd_kseq->comment.s : "",
-                    fwd_kseq->seq.s, fwd_kseq->qual.s);
-            } else {
-                fprintf(fp_s, "@%s %s\n%s\n+\n%s\n", fwd_kseq->name.s,
-                    fwd_kseq->comment.l ? fwd_kseq->comment.s : "",
-                    fwd_kseq->seq.s, fwd_kseq->qual.s);
-            }
-        } else if (rev_ok && (gz_s || fp_s)) {
+            write_read(out_s, fwd_kseq);
+        } else if (rev_ok && out_s) {
             sing_n++;
-            if (gzip) {
-                gzprintf(gz_s, "@%s %s\n%s\n+\n%s\n", rev_kseq->name.s,
-                    rev_kseq->comment.l ? rev_kseq->comment.s : "",
-                    rev_kseq->seq.s, rev_kseq->qual.s);
-            } else {
-                fprintf(fp_s, "@%s %s\n%s\n+\n%s\n", rev_kseq->name.s,
-                    rev_kseq->comment.l ? rev_kseq->comment.s : "",
-                    rev_kseq->seq.s, rev_kseq->qual.s);
-            }
+            write_read(out_s, rev_kseq);
         }
     }
 
     kseq_destroy(fwd_kseq);
     kseq_destroy(rev_kseq);
+    bfq_overlap_free(&ov);
 
     gzclose(fwd_f);
     gzclose(rev_f);
@@ -362,7 +262,7 @@ filter:;
         fprintf(stderr, "Processed %'lld read pairs\n", reads_n);
         fprintf(stderr, "Output %'lld read pairs (%.2f%%)\n",
             out_n, reads_n > 0 ? 100 * (double) out_n / (double) reads_n : 0.0);
-        if (gz_s || fp_s) {
+        if (out_s) {
             fprintf(stderr, "Output %'lld singletons (%.2f%%)\n",
                 sing_n, reads_n > 0 ? 100 * (double) sing_n / (double) reads_n : 0.0);
         }
@@ -514,57 +414,38 @@ int main_trimpe(int argc, char *argv[]) {
         exit(EXIT_FAILURE);
     }
 
-    gzFile gz_r1 = NULL, gz_r2 = NULL, gz_s = NULL;
-    FILE  *fp_r1 = NULL, *fp_r2 = NULL, *fp_s = NULL;
+    FILE *fp_r1 = NULL, *fp_r2 = NULL, *fp_s = NULL;
+    bfq_out_t *out_r1 = NULL, *out_r2 = NULL, *out_s = NULL;
 
     if (interleaved) {
-        if (gzip) {
-            gz_r1 = gz_r2 = gzdopen(1, "wb");
-        } else {
-            fp_r1 = fp_r2 = stdout;
-        }
+        out_r1 = out_r2 = bfq_out_open(stdout, gzip);
     } else {
-        if (gzip) {
-            gz_r1 = gzopen(out1, "wb");
-            gz_r2 = gzopen(out2, "wb");
-            if (!gz_r1) quit("Failed to open output file %s [%s]", out1, strerror(errno));
-            if (!gz_r2) quit("Failed to open output file %s [%s]", out2, strerror(errno));
-        } else {
-            fp_r1 = fopen(out1, "w");
-            fp_r2 = fopen(out2, "w");
-            if (!fp_r1) quit("Failed to open output file %s [%s]", out1, strerror(errno));
-            if (!fp_r2) quit("Failed to open output file %s [%s]", out2, strerror(errno));
-        }
+        fp_r1 = fopen(out1, "wb");
+        if (!fp_r1) quit("Failed to open output file %s [%s]", out1, strerror(errno));
+        fp_r2 = fopen(out2, "wb");
+        if (!fp_r2) quit("Failed to open output file %s [%s]", out2, strerror(errno));
+        out_r1 = bfq_out_open(fp_r1, gzip);
+        out_r2 = bfq_out_open(fp_r2, gzip);
     }
 
     if (outs) {
-        if (gzip) {
-            gz_s = gzopen(outs, "wb");
-            if (!gz_s) quit("Failed to open singletons file %s [%s]", outs, strerror(errno));
-        } else {
-            fp_s = fopen(outs, "w");
-            if (!fp_s) quit("Failed to open singletons file %s [%s]", outs, strerror(errno));
-        }
+        fp_s = fopen(outs, "wb");
+        if (!fp_s) quit("Failed to open singletons file %s [%s]", outs, strerror(errno));
+        out_s = bfq_out_open(fp_s, gzip);
     }
 
     for (int i = 0; i < n_fwd; i++) {
         fqtrimpe(fwd_f[i], rev_f[i], overlapRequire, diffLimit, diffPercentLimit,
-            gzip, quiet, (char) minPhredQual, maxNonQualified, maxNBases, polyG_n,
-            trimQ, trimW, maxLen, minLen,
-            gz_r1, gz_r2, gz_s, fp_r1, fp_r2, fp_s);
+            quiet, (char) minPhredQual, maxNonQualified, maxNBases, polyG_n,
+            trimQ, trimW, maxLen, minLen, out_r1, out_r2, out_s);
     }
 
-    if (gzip) {
-        gzclose(gz_r1);
-        if (!interleaved) gzclose(gz_r2);
-        if (gz_s) gzclose(gz_s);
-    } else {
-        if (!interleaved) {
-            fclose(fp_r1);
-            fclose(fp_r2);
-        }
-        if (fp_s) fclose(fp_s);
-    }
+    bfq_out_close(out_r1);
+    if (!interleaved) bfq_out_close(out_r2);
+    bfq_out_close(out_s);
+    if (fp_r1 && fclose(fp_r1) != 0) quit("Failed to close output file %s [%s]", out1, strerror(errno));
+    if (fp_r2 && fclose(fp_r2) != 0) quit("Failed to close output file %s [%s]", out2, strerror(errno));
+    if (fp_s && fclose(fp_s) != 0) quit("Failed to close singletons file %s [%s]", outs, strerror(errno));
 
     return EXIT_SUCCESS;
 

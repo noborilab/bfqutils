@@ -29,6 +29,7 @@
 #include "kseq.h"
 #include "zlib.h"
 #include "version.h"
+#include "bfqout.h"
 
 #define DEFAULT_KMER              6
 #define MAX_KMER                 10
@@ -243,7 +244,7 @@ int main_stats(int argc, char *argv[]) {
 
     gzFile input = NULL;
     bool outReads = false, outReadsAreGz = false;
-    gzFile outputGz = NULL;
+    bfq_out_t *output = NULL;
 
     bool quiet = false, noStats = true;
 
@@ -302,7 +303,6 @@ int main_stats(int argc, char *argv[]) {
                 break;
             case 'z':
                 outReadsAreGz = true;
-                outputGz = gzdopen(1, "wb");
                 break;
             case 'N':
                 quiet = true;
@@ -341,6 +341,7 @@ int main_stats(int argc, char *argv[]) {
     if (!outReads && outReadsAreGz) {
         quit("Error: -z cannot be used in absence of -O");
     }
+    if (outReads) output = bfq_out_open(stdout, outReadsAreGz);
 
     stat_t *lengthHist = initStat(256);
     stat_t *gcHist = initStat(128);
@@ -432,21 +433,15 @@ int main_stats(int argc, char *argv[]) {
             }
         }
         if (outReads) {
-            const char *cmt = read->comment.l ? read->comment.s : "";
-            if (outReadsAreGz) {
-                gzprintf(outputGz, "@%s %s\n%s\n+\n%s\n", read->name.s, cmt,
-                    read->seq.s, read->qual.s);
-            } else {
-                printf("@%s %s\n%s\n+\n%s\n", read->name.s, cmt,
-                    read->seq.s, read->qual.s);
-            }
+            bfq_out_fastq(output, read->name.s, read->name.l, read->comment.s, read->comment.l,
+                NULL, 0, read->seq.s, read->seq.l, read->qual.s, read->qual.l);
         }
     }
 
     kseq_destroy(read);
 
     gzclose(input);
-    if (outReadsAreGz) gzclose(outputGz);
+    bfq_out_close(output);
     if (!nReads) quit("Error: Found 0 reads in input");
 
     if (!noStats) {

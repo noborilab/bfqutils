@@ -14,7 +14,7 @@
 #   You should have received a copy of the GNU General Public License
 #   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-.PHONY: test
+.PHONY: test libdeflate clean/libdeflate
 
 CC      ?=cc
 CFLAGS  +=-std=gnu99
@@ -22,6 +22,12 @@ LDFLAGS +=-std=gnu99
 LDLIBS  +=-lm
 ZDIR    ?=./libs/zlib
 ZLIB=
+DDIR    ?=./libs/libdeflate
+DEFLATE=$(DDIR)/libdeflate.a
+DEFLATE_SRC=$(wildcard $(DDIR)/lib/*.c $(DDIR)/lib/*/*.c)
+DEFLATE_OBJ=$(DEFLATE_SRC:.c=.o)
+DEFLATE_CFLAGS ?=-O2
+CFLAGS  +=-I$(DDIR)
 PREFIX  ?=/usr/local
 BINDIR  ?=bin
 
@@ -49,29 +55,42 @@ libz: libz/libz.a
 clean/libz:
 	$(MAKE) -C $(ZDIR) clean
 
+# libdeflate is built with its own flags so the release/debug flags meant for
+# bfqutils (-std=gnu99, sanitizers) don't leak into it.
+$(DDIR)/lib/%.o: $(DDIR)/lib/%.c
+	$(CC) $(DEFLATE_CFLAGS) -I$(DDIR) -c $< -o $@
+
+$(DEFLATE): $(DEFLATE_OBJ)
+	$(AR) rcs $@ $^
+
+libdeflate: $(DEFLATE)
+
+clean/libdeflate:
+	-rm -f $(DEFLATE_OBJ) $(DEFLATE)
+
 clean/bfq:
 	-rm -f ./src/*.o
 	-rm -f ./bfqutils
 
-clean: clean/libz clean/bfq
+clean: clean/libz clean/libdeflate clean/bfq
 
-src/bfqmerge.o: src/bfqmerge.c src/bfqqual.h
+src/bfqmerge.o: src/bfqmerge.c src/bfqqual.h src/bfqoverlap.h src/bfqout.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
-src/bfqstats.o: src/bfqstats.c
-	$(CC) $(CFLAGS) -c $^ -o $@
-
-src/bfqtrimpe.o: src/bfqtrimpe.c src/bfqqual.h
+src/bfqstats.o: src/bfqstats.c src/bfqout.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
-src/bfqtrimse.o: src/bfqtrimse.c src/bfqqual.h
+src/bfqtrimpe.o: src/bfqtrimpe.c src/bfqqual.h src/bfqoverlap.h src/bfqout.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+src/bfqtrimse.o: src/bfqtrimse.c src/bfqqual.h src/bfqout.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 src/bfqutils.o: src/bfqutils.c
 	$(CC) $(CFLAGS) -c $^ -o $@
 
-bfqutils: src/bfqmerge.o src/bfqstats.o src/bfqtrimpe.o src/bfqtrimse.o src/bfqutils.o
-	$(CC) $(LDFLAGS) $^ -o $@ $(ZLIB) $(LDLIBS)
+bfqutils: src/bfqmerge.o src/bfqstats.o src/bfqtrimpe.o src/bfqtrimse.o src/bfqutils.o $(DEFLATE)
+	$(CC) $(LDFLAGS) $(filter %.o,$^) -o $@ $(ZLIB) $(DEFLATE) $(LDLIBS)
 
 test: bfqutils
 	(cd ./test && bash test.sh)

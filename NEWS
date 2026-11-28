@@ -1,3 +1,25 @@
+CHANGES IN DEVELOPMENT VERSION
+------------------------------
+
+* Gzip output (-z) in all subcommands is now compressed with a bundled copy
+  of libdeflate v1.26 instead of zlib, which roughly halves the time spent
+  compressing. The output is written as a series of gzip members (one per
+  256 KB of FastQ), which gunzip, zcat and zlib all read as a single file.
+  The decompressed output is unchanged.
+
+* Faster overlap detection in `merge` and `trimpe`. Only mismatches within the
+  first 50 bases of an overlap can change whether it is accepted, so each
+  offset now counts those mismatches without branching instead of scanning
+  base by base. The overlap code is now shared between the two subcommands
+  (src/bfqoverlap.h).
+
+* Output records are assembled in a buffer and written in large chunks
+  instead of through printf/gzprintf (src/bfqout.h).
+
+* On a simulated set of 300,000 PE150 pairs (macOS arm64), `merge` went from
+  2.5 s to 1.7 s, `merge -z` from 5.7 s to 3.3 s, and `trimpe -i -z` from
+  8.4 s to 4.5 s. Output is identical to v1.4.0 for every subcommand.
+
 CHANGES IN VERSION 1.4.0 (2026-09-11)
 --------------------------------------
 

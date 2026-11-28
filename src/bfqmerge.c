@@ -30,6 +30,8 @@
 #include "zlib.h"
 #include "version.h"
 #include "bfqqual.h"
+#include "bfqoverlap.h"
+#include "bfqout.h"
 
 #define DEFAULT_OVERLAP_REQUIRE         15
 #define DEFAULT_DIFF_LIMIT               5
@@ -95,44 +97,6 @@ static void help(void) {
     );
 }
 
-static const unsigned char dnatable[256] = {
-    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110,  65, 110,  67, 110, 110, 110,  71, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110,  84, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110,  65, 110,  67, 110, 110, 110,  71, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110,  84, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-    110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110
-};
-
-static const unsigned char rctable[256] = {
-    78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 84, 78, 71, 78, 78, 78, 67, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 65, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 84, 78, 71, 78, 78, 78, 67, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 65, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78,
-    78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78
-};
-
 static int str_split(char *str, char **res, const char sep, const int max_size) {
   const char delim[2] = { sep, '\0' };
   int field_n = 0;
@@ -145,69 +109,70 @@ static int str_split(char *str, char **res, const char sep, const int max_size) 
   return field_n - 1;
 }
 
-static kstring_t *kstring_init(void) {
-    kstring_t *read = alloc(sizeof(kstring_t));
-    read->m = 256;
-    read->s = alloc(sizeof(char) * read->m);
-    return read;
-}
+typedef struct {
+    char *seq, *qual;
+    size_t m;
+} merged_t;
 
-static inline void merge_reads(const kseq_t *fwd_kseq, const kseq_t *rev_kseq, kseq_t *merged_kseq, const int offset, const int overlap_len) {
+/* Build the merged read from R1 and the reverse complement of R2. Within the
+ * overlap, each position takes the base and quality from whichever read has
+ * the higher quality there. Returns the merged length. */
+static inline int merge_reads(const kseq_t *fwd_kseq, const kseq_t *rev_kseq, const bfq_overlap_t *ov, merged_t *mg, const int offset, const int overlap_len) {
 
+    const int rl = (int) rev_kseq->seq.l;
     const int from_fwd = overlap_len + max(0, offset);
-    const int from_rev = offset > 0 ? (int) rev_kseq->seq.l - overlap_len : 0;
-    merged_kseq->seq.l = from_fwd + from_rev;
-    merged_kseq->qual.l = merged_kseq->seq.l;
+    const int from_rev = offset > 0 ? rl - overlap_len : 0;
+    const int len = from_fwd + from_rev;
 
-    if ((merged_kseq->seq.l + 1) >= merged_kseq->seq.m) {
-        while (merged_kseq->seq.m < (merged_kseq->seq.l + 1)) merged_kseq->seq.m *= 2;
-        merged_kseq->qual.m = merged_kseq->seq.m;
-        merged_kseq->seq.s = (char *) realloc(merged_kseq->seq.s, merged_kseq->seq.m);
-        merged_kseq->qual.s = (char *) realloc(merged_kseq->qual.s, merged_kseq->qual.m);
+    if ((size_t) len + 1 > mg->m) {
+        while (mg->m < (size_t) len + 1) mg->m *= 2;
+        free(mg->seq);
+        free(mg->qual);
+        mg->seq = alloc(mg->m);
+        mg->qual = alloc(mg->m);
     }
 
-    for (int i = 0; i < from_fwd; i++) {
-        merged_kseq->seq.s[i] = fwd_kseq->seq.s[i];    
-        merged_kseq->qual.s[i] = fwd_kseq->qual.s[i];    
-    }
+    memcpy(mg->seq, fwd_kseq->seq.s, from_fwd);
+    memcpy(mg->qual, fwd_kseq->qual.s, from_fwd);
+    /* ov->rc already holds the reverse complement of R2. */
+    memcpy(mg->seq + from_fwd, ov->rc + (rl - from_rev), from_rev);
     for (int i = 0; i < from_rev; i++) {
-        merged_kseq->seq.s[from_fwd + i] = rctable[(unsigned char) rev_kseq->seq.s[(from_rev - i) - 1]]; 
-        merged_kseq->qual.s[from_fwd + i] = rev_kseq->qual.s[(from_rev - i) - 1];
+        mg->qual[from_fwd + i] = rev_kseq->qual.s[(from_rev - i) - 1];
     }
-    merged_kseq->seq.s[merged_kseq->seq.l] = 0;
-    merged_kseq->qual.s[merged_kseq->qual.l] = 0;
-
-    merged_kseq->name.l = fwd_kseq->name.l;
-    if (merged_kseq->name.m < (merged_kseq->name.l + 1)) {
-        while (merged_kseq->name.m < (merged_kseq->name.l + 1)) merged_kseq->name.m *= 2;
-        merged_kseq->name.s = (char *) realloc(merged_kseq->name.s, merged_kseq->name.m);
-    }
-    for (int i = 0; i < (int) fwd_kseq->name.l; i++) {
-        merged_kseq->name.s[i] = fwd_kseq->name.s[i];
-    } 
-    merged_kseq->name.s[fwd_kseq->name.l] = 0;
-
-    merged_kseq->comment.l = fwd_kseq->comment.l;
-    if (merged_kseq->comment.m < (merged_kseq->comment.l + 1)) {
-        while (merged_kseq->comment.m < (merged_kseq->comment.l + 1)) merged_kseq->comment.m *= 2;
-        merged_kseq->comment.s = (char *) realloc(merged_kseq->comment.s, merged_kseq->comment.m);
-    }
-    for (int i = 0; i < (int) fwd_kseq->comment.l; i++) {
-        merged_kseq->comment.s[i] = fwd_kseq->comment.s[i];
-    } 
-    merged_kseq->comment.s[fwd_kseq->comment.l] = 0;
+    mg->seq[len] = 0;
+    mg->qual[len] = 0;
 
     const int start1 = max(0, offset);
-    const int start2 = rev_kseq->seq.l - max(0, -offset) - 1;
+    const int start2 = rl - max(0, -offset) - 1;
+    const int start_rc = max(0, -offset);
     for (int i = 0; i < overlap_len; i++) {
         const int p1 = start1 + i;
         const int p2 = start2 - i;
         if ((unsigned char) rev_kseq->qual.s[p2] > (unsigned char) fwd_kseq->qual.s[p1]) {
-            merged_kseq->qual.s[p1] = rev_kseq->qual.s[p2]; 
-            merged_kseq->seq.s[p1] = rctable[(unsigned char) rev_kseq->seq.s[p2]];
+            mg->qual[p1] = rev_kseq->qual.s[p2];
+            mg->seq[p1] = (char) ov->rc[start_rc + i];
         }
     }
 
+    return len;
+
+}
+
+/* Write " merged_<from_fwd>_<from_rev>" into buf and return its length. */
+static inline int format_merged_tag(char *buf, const int from_fwd, const int from_rev) {
+    int l = 0;
+    const char *tag = " merged_";
+    while (*tag) buf[l++] = *tag++;
+    const int nums[2] = { from_fwd, from_rev };
+    for (int k = 0; k < 2; k++) {
+        char digits[12];
+        int nd = 0;
+        unsigned int v = (unsigned int) nums[k];
+        do { digits[nd++] = (char) ('0' + v % 10); v /= 10; } while (v);
+        while (nd) buf[l++] = digits[--nd];
+        if (k == 0) buf[l++] = '_';
+    }
+    return l;
 }
 
 static inline int trimPolyG(kseq_t *read, const int polyG_n) {
@@ -262,10 +227,9 @@ static inline int trim3p(kseq_t *read, const bfq_quality_t *quality, const int t
     return (int) read->seq.l;
 }
 
-static void fqmerge(const char *fwd, const char *rev, const int overlapRequire, const int diffLimit, const float diffPercentLimit, const bool gzip, const bool quiet, const char minPhredQual, const float maxNonQualified, const int maxNBases, const int polyG_n, const int trimQ, const int trimW, const int maxLen, gzFile gz) {
+static void fqmerge(const char *fwd, const char *rev, const int overlapRequire, const int diffLimit, const float diffPercentLimit, const bool quiet, const char minPhredQual, const float maxNonQualified, const int maxNBases, const int polyG_n, const int trimQ, const int trimW, const int maxLen, bfq_out_t *out) {
 
-    const int complete_compare_require = 50;  // overlapDiffLimit only applies in first 50 bp?
-    int offset, overlap_len, diff;
+    int offset, overlap_len;
 
     gzFile fwd_f = gzopen(fwd, "r"); 
     gzFile rev_f = gzopen(rev, "r"); 
@@ -274,11 +238,14 @@ static void fqmerge(const char *fwd, const char *rev, const int overlapRequire, 
 
     kseq_t *fwd_kseq = kseq_init(fwd_f);
     kseq_t *rev_kseq = kseq_init(rev_f);
-    kseq_t *merged_kseq = alloc(sizeof(kseq_t));
-    merged_kseq->name = *kstring_init();
-    merged_kseq->comment = *kstring_init();
-    merged_kseq->seq = *kstring_init();
-    merged_kseq->qual = *kstring_init();
+
+    merged_t mg;
+    mg.m = 256;
+    mg.seq = alloc(mg.m);
+    mg.qual = alloc(mg.m);
+
+    bfq_overlap_t ov;
+    bfq_overlap_init(&ov);
 
     int fwd_ret_val, rev_ret_val;
     int64_t reads_n = 0, merged_n = 0, filtered_n = 0;
@@ -297,77 +264,41 @@ static void fqmerge(const char *fwd, const char *rev, const int overlapRequire, 
         if (!trimPolyG(fwd_kseq, polyG_n)) continue;
         if (!trimPolyG(rev_kseq, polyG_n)) continue;
 
-        // https://github.com/OpenGene/fastp/blob/master/src/overlapanalysis.cpp
-        offset = 0;
-        while (offset <= (int) fwd_kseq->seq.l - overlapRequire) {
-            overlap_len = min((int) fwd_kseq->seq.l - offset, (int) rev_kseq->seq.l);
-            int overlapDiffLimit = min(diffLimit, (int)(overlap_len * diffPercentLimit));
-            diff = 0;
-            int i;
-            for (i = 0; i < overlap_len; i++) {
-                const unsigned char fwd_c = dnatable[(unsigned char) fwd_kseq->seq.s[offset + i]];
-                const unsigned char rev_c = rctable[(unsigned char) rev_kseq->seq.s[(int) rev_kseq->seq.l - i - 1]];
-                if (fwd_c != rev_c) {
-                    diff += 1;
-                    if (diff > overlapDiffLimit && i < complete_compare_require) break;
-                }
-            }
-            if (diff <= overlapDiffLimit || (diff > overlapDiffLimit && i > complete_compare_require)){
-                merge_reads(fwd_kseq, rev_kseq, merged_kseq, offset, overlap_len);
-                goto finish_merge;
-            }
-            offset += 1;
+        const int fl = (int) fwd_kseq->seq.l, rl = (int) rev_kseq->seq.l;
+        bfq_overlap_prepare(&ov, fwd_kseq->seq.s, fl, rev_kseq->seq.s, rl);
+        if (!bfq_overlap_find(&ov, fl, rl, overlapRequire, diffLimit, diffPercentLimit,
+                &offset, &overlap_len)) {
+            continue;
         }
+        const int len = merge_reads(fwd_kseq, rev_kseq, &ov, &mg, offset, overlap_len);
 
-        offset = 0;
-        while (offset >= -((int) rev_kseq->seq.l - overlapRequire)) {
-            overlap_len = min((int) fwd_kseq->seq.l, (int) rev_kseq->seq.l - abs(offset));
-            int overlapDiffLimit = min(diffLimit, (int)(overlap_len * diffPercentLimit));
-            diff = 0;
-            int i;
-            for (i = 0; i < overlap_len; i++) {
-                const unsigned char fwd_c = dnatable[(unsigned char) fwd_kseq->seq.s[i]];
-                const unsigned char rev_c = rctable[(unsigned char) rev_kseq->seq.s[(int) rev_kseq->seq.l - (-offset + i) - 1]];
-                if (fwd_c != rev_c) {
-                    diff += 1;
-                    if (diff > overlapDiffLimit && i < complete_compare_require) break;
-                }
-            }
-            if (diff <= overlapDiffLimit || (diff > overlapDiffLimit && i > complete_compare_require)){
-                merge_reads(fwd_kseq, rev_kseq, merged_kseq, offset, overlap_len);
-                goto finish_merge;
-            }
-            offset -= 1;
-        }
-
-        continue;
-
-finish_merge:;
         const int from_fwd = overlap_len + max(0, offset);
-        const int from_rev = offset > 0 ? (int) rev_kseq->seq.l - overlap_len : 0;
+        const int from_rev = offset > 0 ? rl - overlap_len : 0;
         // https://github.com/OpenGene/fastp/blob/master/src/filter.cpp
         int lowQualNum = 0, nBaseNum = 0;
-        for (int i = 0; i < merged_kseq->qual.l; i++) {
-          if (merged_kseq->qual.s[i] < minPhredQual) lowQualNum++;
-          if (merged_kseq->seq.s[i] == 'N') nBaseNum++;
+        for (int i = 0; i < len; i++) {
+          if (mg.qual[i] < minPhredQual) lowQualNum++;
+          if (mg.seq[i] == 'N') nBaseNum++;
         }
-        if ((lowQualNum > (int) (maxNonQualified * (float) merged_kseq->seq.l)) ||
-            (nBaseNum > maxNBases) || (merged_kseq->seq.l < overlapRequire) ||
-            (maxLen > 0 && merged_kseq->seq.l > maxLen)) {
+        if ((lowQualNum > (int) (maxNonQualified * (float) len)) ||
+            (nBaseNum > maxNBases) || (len < overlapRequire) ||
+            (maxLen > 0 && len > maxLen)) {
             filtered_n++;
-        } else if (gzip) {
-            gzprintf(gz, "@%s %s merged_%d_%d\n%s\n+\n%s\n", merged_kseq->name.s, merged_kseq->comment.s,
-                from_fwd, from_rev, merged_kseq->seq.s, merged_kseq->qual.s);
         } else {
-            printf("@%s %s merged_%d_%d\n%s\n+\n%s\n", merged_kseq->name.s, merged_kseq->comment.s,
-                from_fwd, from_rev, merged_kseq->seq.s, merged_kseq->qual.s);
+            char tag[32];
+            const int tag_l = format_merged_tag(tag, from_fwd, from_rev);
+            bfq_out_fastq(out, fwd_kseq->name.s, fwd_kseq->name.l,
+                fwd_kseq->comment.s, fwd_kseq->comment.l, tag, tag_l,
+                mg.seq, len, mg.qual, len);
         }
         merged_n++;
     }
 
     kseq_destroy(fwd_kseq);
     kseq_destroy(rev_kseq);
-    kseq_destroy(merged_kseq);
+    free(mg.seq);
+    free(mg.qual);
+    bfq_overlap_free(&ov);
 
     gzclose(fwd_f);
     gzclose(rev_f);
@@ -499,14 +430,13 @@ int main_merge(int argc, char *argv[]) {
         exit(EXIT_FAILURE);
     }
 
-    gzFile gz;
-    if (gzip) gz = gzdopen(1, "wb");
+    bfq_out_t *out = bfq_out_open(stdout, gzip);
 
     for (int i = 0; i < n_fwd; i++) {
-        fqmerge(fwd_f[i], rev_f[i], overlapRequire, diffLimit, diffPercentLimit, gzip, quiet, (char) minPhredQual, maxNonQualified, maxNBases, polyG_n, trimQ, trimW, maxLen, gz);
+        fqmerge(fwd_f[i], rev_f[i], overlapRequire, diffLimit, diffPercentLimit, quiet, (char) minPhredQual, maxNonQualified, maxNBases, polyG_n, trimQ, trimW, maxLen, out);
     }
 
-    if (gzip) gzclose(gz);
+    bfq_out_close(out);
 
     return EXIT_SUCCESS;
 

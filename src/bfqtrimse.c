@@ -30,6 +30,7 @@
 #include "zlib.h"
 #include "version.h"
 #include "bfqqual.h"
+#include "bfqout.h"
 
 #define DEFAULT_MIN_PHRED_QUAL          15
 #define DEFAULT_MAX_NON_QUALIFIED      0.4
@@ -195,7 +196,7 @@ static inline int trim_read(kseq_t *read, const char *adp, const int alen, const
 
 }
 
-static void fqtrimse(const char *reads, const char *adp, const int minPhredQual, const float maxNonQualified, const int maxNBases, const int polyG_n, const int trimQ, const int trimW, const int maxLen, const int minLen, const bool gzip, const bool quiet, gzFile gz) {
+static void fqtrimse(const char *reads, const char *adp, const int minPhredQual, const float maxNonQualified, const int maxNBases, const int polyG_n, const int trimQ, const int trimW, const int maxLen, const int minLen, const bool quiet, bfq_out_t *out) {
 
     const int alen = strlen(adp);
     int cstart = 0;
@@ -241,14 +242,9 @@ static void fqtrimse(const char *reads, const char *adp, const int minPhredQual,
             (nBaseNum > maxNBases) || (read->seq.l < minLen) ||
             (maxLen > 0 && read->seq.l > maxLen)) {
             continue;
-        } else if (gzip) {
-            gzprintf(gz, "@%s %s\n%s\n+\n%s\n", read->name.s,
-                read->comment.l ? read->comment.s : "",
-                read->seq.s, read->qual.s);
         } else {
-            printf("@%s %s\n%s\n+\n%s\n", read->name.s,
-                read->comment.l ? read->comment.s : "",
-                read->seq.s, read->qual.s);
+            bfq_out_fastq(out, read->name.s, read->name.l, read->comment.s, read->comment.l,
+                NULL, 0, read->seq.s, read->seq.l, read->qual.s, read->qual.l);
         }
         nTrimmed++;
     }
@@ -366,17 +362,16 @@ int main_trimse(int argc, char *argv[]) {
     char *reads[1024];
     const int n_reads = str_split(argv[optind], reads, ',', 1024);
 
-    gzFile gz;
-    if (gzip) gz = gzdopen(1, "wb");
+    bfq_out_t *out = bfq_out_open(stdout, gzip);
 
     for (int i = 0; i < n_reads; i++) {
         if (i > 0 && (reads[i][0] == '-' && reads[i][1] == '\0')) {
             quit("Error: stdin is not available when multiple input files are used.");
         }
-        fqtrimse(reads[i], adp, minPhredQual, maxNonQualified, maxNBases, polyG_n, trimQ, trimW, maxLen, minLen, gzip, quiet, gz);
+        fqtrimse(reads[i], adp, minPhredQual, maxNonQualified, maxNBases, polyG_n, trimQ, trimW, maxLen, minLen, quiet, out);
     }
 
-    if (gzip) gzclose(gz);
+    bfq_out_close(out);
 
     return EXIT_SUCCESS;
 
