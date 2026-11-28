@@ -53,6 +53,18 @@ else
     _log_fail "-g 5 did not shorten reads: orig=$orig_len trimmed=$trimmed_len"
 fi
 
+# Bug regression (development version): polyG trimming set the read length one
+# past the end of the trimmed sequence, so the phantom base counted towards the
+# length filters. pg2 and pg3 are 20 bp after trimming, so -M 21 must drop them
+# (before the fix they passed) and -M 20 must keep them.
+pg_M21=$($BFQ trimse -q -g 5 -M 21 fixtures/polyg.fq 2>/dev/null | grep -c '^@' || true)
+pg_M20=$($BFQ trimse -q -g 5 -M 20 fixtures/polyg.fq 2>/dev/null | grep -c '^@' || true)
+if [[ "$pg_M21" -eq 0 && "$pg_M20" -eq 2 ]]; then
+    _log_pass "polyG-trimmed length respected by -M"
+else
+    _log_fail "polyG-trimmed length: -M 21 kept $pg_M21 (expected 0), -M 20 kept $pg_M20 (expected 2)"
+fi
+
 # Bug regression (v1.2.2): trim3p precision.
 # q_borderline.fq has a Q15 tail (should NOT be trimmed with -t 15)
 # and a Q14 tail (should be trimmed with -t 15).

@@ -18,7 +18,16 @@ CHANGES IN DEVELOPMENT VERSION
 
 * On a simulated set of 300,000 PE150 pairs (macOS arm64), `merge` went from
   2.5 s to 1.7 s, `merge -z` from 5.7 s to 3.3 s, and `trimpe -i -z` from
-  8.4 s to 4.5 s. Output is identical to v1.4.0 for every subcommand.
+  8.4 s to 4.5 s. On their own these changes leave the output identical to
+  v1.4.0 (but see the polyG fix below).
+
+* Fixed polyG trimming in `merge`, `trimse` and `trimpe` setting the read
+  length one base past the end of the trimmed sequence. The printed reads
+  looked fine, but the extra base was counted by the length filters (-M/-m),
+  counted as a low-quality base, and took part in overlap detection and
+  adapter matching. On simulated data this mostly affected `trimse`, which
+  now trims some 3' adapters it previously missed after a polyG tail was
+  removed.
 
 CHANGES IN VERSION 1.4.0 (2026-09-11)
 --------------------------------------

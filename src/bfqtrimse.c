@@ -115,9 +115,9 @@ static inline int trimPolyG(kseq_t *read, const int polyG_n) {
     }
     if (i >= polyG_n) {
        read->seq.s[firstGPos] = 0; 
-       read->seq.l = firstGPos + 1;
+       read->seq.l = firstGPos;
        read->qual.s[firstGPos] = 0; 
-       read->qual.l = firstGPos + 1;
+       read->qual.l = firstGPos;
     }
     return (int) read->seq.l;
 }

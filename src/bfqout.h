@@ -93,27 +93,14 @@ static inline char *bfq_out_put(char *p, const char *s, const size_t n) {
     return p + n;
 }
 
-/* Length of s up to its first NUL, at most l. */
-static inline size_t bfq_out_len(const char *s, const size_t l) {
-    return l ? strnlen(s, l) : 0;
-}
-
 /* Write "@name comment[extra]\nseq\n+\nqual\n". The space after the name is
- * always written, even with an empty comment, to match earlier output.
- *
- * Each field stops at its first NUL, as printf("%s") did before. That matters
- * because trimPolyG() leaves a NUL inside the read: it truncates the string at
- * firstGPos but sets the length to firstGPos + 1. */
+ * always written, even with an empty comment, to match earlier output. */
 static inline void bfq_out_fastq(bfq_out_t *o,
-    const char *name, size_t name_l,
-    const char *comment, size_t comment_l,
+    const char *name, const size_t name_l,
+    const char *comment, const size_t comment_l,
     const char *extra, const size_t extra_l,
-    const char *seq, size_t seq_l,
-    const char *qual, size_t qual_l) {
-    name_l = bfq_out_len(name, name_l);
-    comment_l = bfq_out_len(comment, comment_l);
-    seq_l = bfq_out_len(seq, seq_l);
-    qual_l = bfq_out_len(qual, qual_l);
+    const char *seq, const size_t seq_l,
+    const char *qual, const size_t qual_l) {
     const size_t n = name_l + comment_l + extra_l + seq_l + qual_l + 7;
     bfq_out_reserve(o, n);
     char *p = o->buf + o->l;
