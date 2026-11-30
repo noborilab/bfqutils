@@ -1,5 +1,5 @@
-CHANGES IN DEVELOPMENT VERSION
-------------------------------
+CHANGES IN VERSION 1.5.0 (2026-11-30)
+--------------------------------------
 
 * Gzip output (-z) in all subcommands is now compressed with a bundled copy
   of libdeflate v1.26 instead of zlib, which roughly halves the time spent

@@ -32,7 +32,7 @@ This tool is meant to be used as a drop-in replacement for [`fastp --merge`](htt
 ### Usage
 
 ```
-bfqutils v1.4.0  Copyright (C) 2026  Benjamin Jean-Marie Tremblay
+bfqutils v1.5.0  Copyright (C) 2026  Benjamin Jean-Marie Tremblay
 Usage:  bfqutils merge [options] R1.fq[.gz] R2.fq[.gz] > merged.fq
  -o <int>   Required overlap for a merge to occur. Default: 15
  -d <int>   Maximum number of mismatches between alignments. Default: 5
@@ -75,7 +75,7 @@ Paired-end adapter trimming using overlap analysis (no adapter sequence required
 ### Usage
 
 ```
-bfqutils v1.4.0  Copyright (C) 2026  Benjamin Jean-Marie Tremblay
+bfqutils v1.5.0  Copyright (C) 2026  Benjamin Jean-Marie Tremblay
 Usage:  bfqutils trimpe [options] R1.fq[.gz] R2.fq[.gz]
  -o <int>   Required overlap to detect adapters. Default: 15
  -d <int>   Maximum number of mismatches in the overlap. Default: 5
@@ -120,7 +120,7 @@ A simple FastQ trimming and quality filtering tool for single-end reads. The ord
 ### Usage
 
 ```
-bfqutils v1.4.0  Copyright (C) 2026  Benjamin Jean-Marie Tremblay
+bfqutils v1.5.0  Copyright (C) 2026  Benjamin Jean-Marie Tremblay
 Usage:  bfqutils trimse [options] reads.fq[.gz] > trimmed.fq
  -a <str>   Adapter sequence. Default: AGATCGGAAGAGCACACGTCTGAACTCCAGTCA
  -Q <int>   Minimum PHRED+33 quality to consider a base high quality. Default: 15
@@ -145,7 +145,7 @@ Meant to be used in a pipe with bfqmerge or bfqtrimse. The default top enriched 
 ### Usage
 
 ```
-bfqutils v1.4.0  Copyright (C) 2026  Benjamin Jean-Marie Tremblay
+bfqutils v1.5.0  Copyright (C) 2026  Benjamin Jean-Marie Tremblay
 Usage:  bfqutils stats [options] reads.fq[.gz]
  -l <file>  Read Length histogram.
  -g <file>  Read GC content histogram.
