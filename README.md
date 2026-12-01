@@ -164,3 +164,8 @@ Usage:  bfqutils stats [options] reads.fq[.gz]
  -h         Print this help message and exit.
 ```
 
+
+## AI disclosure
+
+AI coding assistants were used in the making of this tool, including its code, tests and
+documentation.
