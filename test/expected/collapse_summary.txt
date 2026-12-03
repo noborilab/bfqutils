@@ -1,0 +1,3 @@
+Reads	7
+Records	4
+Flushes	0

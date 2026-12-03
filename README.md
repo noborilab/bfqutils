@@ -6,6 +6,7 @@ A set of utilties available as subcommands within a single program, `bfqutils`.
 * FastQ adapter trimming for paired-end reads: [bfqutils trimpe](#bfqtrimpe)
 * FastQ trimming for single-end reads: [bfqutils trimse](#bfqtrimse)
 * FastQ statistics: [bfqutils stats](#bfqstats)
+* Collapsing identical reads before alignment: [bfqutils collapse](#bfqcollapse)
 
 ## Installation
 
@@ -32,7 +33,7 @@ This tool is meant to be used as a drop-in replacement for [`fastp --merge`](htt
 ### Usage
 
 ```
-bfqutils v1.5.0  Copyright (C) 2026  Benjamin Jean-Marie Tremblay
+bfqutils v1.6.0  Copyright (C) 2026  Benjamin Jean-Marie Tremblay
 Usage:  bfqutils merge [options] R1.fq[.gz] R2.fq[.gz] > merged.fq
  -o <int>   Required overlap for a merge to occur. Default: 15
  -d <int>   Maximum number of mismatches between alignments. Default: 5
@@ -75,7 +76,7 @@ Paired-end adapter trimming using overlap analysis (no adapter sequence required
 ### Usage
 
 ```
-bfqutils v1.5.0  Copyright (C) 2026  Benjamin Jean-Marie Tremblay
+bfqutils v1.6.0  Copyright (C) 2026  Benjamin Jean-Marie Tremblay
 Usage:  bfqutils trimpe [options] R1.fq[.gz] R2.fq[.gz]
  -o <int>   Required overlap to detect adapters. Default: 15
  -d <int>   Maximum number of mismatches in the overlap. Default: 5
@@ -120,7 +121,7 @@ A simple FastQ trimming and quality filtering tool for single-end reads. The ord
 ### Usage
 
 ```
-bfqutils v1.5.0  Copyright (C) 2026  Benjamin Jean-Marie Tremblay
+bfqutils v1.6.0  Copyright (C) 2026  Benjamin Jean-Marie Tremblay
 Usage:  bfqutils trimse [options] reads.fq[.gz] > trimmed.fq
  -a <str>   Adapter sequence. Default: AGATCGGAAGAGCACACGTCTGAACTCCAGTCA
  -Q <int>   Minimum PHRED+33 quality to consider a base high quality. Default: 15
@@ -145,7 +146,7 @@ Meant to be used in a pipe with bfqmerge or bfqtrimse. The default top enriched 
 ### Usage
 
 ```
-bfqutils v1.5.0  Copyright (C) 2026  Benjamin Jean-Marie Tremblay
+bfqutils v1.6.0  Copyright (C) 2026  Benjamin Jean-Marie Tremblay
 Usage:  bfqutils stats [options] reads.fq[.gz]
  -l <file>  Read Length histogram.
  -g <file>  Read GC content histogram.
@@ -162,6 +163,43 @@ Usage:  bfqutils stats [options] reads.fq[.gz]
  -N         Do not print summary stats to stderr.
  -v         Print the version and exit.
  -h         Print this help message and exit.
+```
+
+
+## bfqcollapse
+
+Collapses identical read sequences into one FASTA record each, named `<n>_x<count>`, so
+that a library which repeats the same sequences many times (small RNA libraries in
+particular) can be aligned one sequence at a time. Records come out in the order their
+sequences were first seen. Base qualities are dropped, so this only suits an aligner that
+ignores them (bwa does), followed by a step that reads the counts back out of the
+names.
+
+The distinct sequences are held in memory, up to `-m` MB. When that fills, the sequences
+counted so far are written out and counting starts again, so a sequence can then appear
+in more than one record, but the counts still add up to the number of reads. The counts it
+reports end with `Flushes`, above 0 when this happened.
+
+### Usage
+
+```
+bfqutils v1.6.0  Copyright (C) 2026  Benjamin Jean-Marie Tremblay
+Usage:  bfqutils collapse [options] reads.fq[.gz]
+Collapse identical read sequences into one FASTA record each, named
+<n>_x<count>, where <count> is the number of reads with that sequence.
+Records come out in the order their sequences were first seen.
+ -m <int>   Memory for the sequence table, in MB [4096]. When it is full,
+            the sequences counted so far are written out and counting
+            starts again, so a sequence may then appear more than once;
+            the counts still add up to the number of reads.
+ -z         Gzip the output.
+ -Z <int>   Gzip the output at this level, 0 to 12 [6].
+ -o <file>  Write the read and record counts here instead of stderr.
+ -N         Do not write the read and record counts.
+ -v         Print the version and exit.
+ -h         Print this message and exit.
+Use - to read from stdin. FastQ and FASTA input are both accepted, and
+base qualities are dropped.
 ```
 
 

@@ -21,6 +21,7 @@ run_suite tests/test_trimse.sh
 run_suite tests/test_trimpe.sh
 run_suite tests/test_quality.sh
 run_suite tests/test_stats.sh
+run_suite tests/test_collapse.sh
 run_suite tests/test_input.sh
 
 echo ""
